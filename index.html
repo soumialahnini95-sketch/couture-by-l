@@ -100,7 +100,7 @@
   pointer-events: none;
 }
 .hero-image-next.is-ready {
-  animation: hero-photo-crossfade 850ms var(--ease, ease-in-out) 1s forwards;
+  animation: hero-photo-crossfade 850ms var(--ease, ease-in-out) 1s forwards !important;
 }
 .hero-image-next .hero-image {
   object-position: center 32%;
@@ -110,7 +110,7 @@
   to { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hero-image-next.is-ready { animation: none; }
+  .hero-image-next.is-ready { animation: none !important; }
 }
 </style>
   
