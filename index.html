@@ -299,6 +299,20 @@
   .cart-actions > * { width: 100%; text-align: center; }
   .cart-delivery-fields input, #cart-message { font-size: 16px; }
 }
+
+.cart-delivery-fields .cart-wide { grid-column: 1 / -1; }
+.cart-delivery-fields textarea {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--line);
+  background: var(--ivory);
+  color: var(--cocoa);
+  font: inherit;
+  resize: vertical;
+}
+@media (max-width: 600px) {
+  .cart-delivery-fields textarea { font-size: 16px; }
+}
 </style>
   
   <script type="application/ld+json">
@@ -596,11 +610,15 @@ if (stage) {
         <h3 data-i18n="cartDelivery">Livraison</h3>
         <p data-i18n="cartDeliveryHint">Indiquez votre destination pour recevoir un devis de livraison.</p>
         <div class="cart-delivery-fields">
+          <label><span data-i18n="cartRecipient">Nom complet</span><input id="cart-recipient" name="recipient" autocomplete="name" maxlength="100" required></label>
+          <label><span data-i18n="cartPhone">Téléphone</span><input id="cart-phone" name="phone" type="tel" autocomplete="tel" maxlength="35" required></label>
           <label><span data-i18n="cartCountry">Pays</span><input id="cart-country" name="country" autocomplete="country-name" maxlength="80" required></label>
           <label><span data-i18n="cartCity">Ville</span><input id="cart-city" name="city" autocomplete="address-level2" maxlength="80" required></label>
-          <label><span data-i18n="cartPostal">Code postal (facultatif)</span><input name="postal" autocomplete="postal-code" maxlength="20"></label>
+          <label class="cart-wide"><span data-i18n="cartAddress">Adresse de livraison</span><textarea id="cart-address" name="address" autocomplete="street-address" rows="2" maxlength="240" required></textarea></label>
+          <label class="cart-wide"><span data-i18n="cartPayment">Mode de paiement souhaité (facultatif)</span><input id="cart-payment" name="payment" maxlength="80" data-i18n-placeholder="cartPaymentPlaceholder" placeholder="À convenir avec l’atelier"></label>
         </div>
         <p class="cart-fees" data-i18n="cartFees">L’atelier confirmera les tarifs, les frais et le délai de livraison selon votre destination.</p>
+        <p class="cart-fees" data-i18n="cartPaymentNote">Le mode de paiement est confirmé par l’atelier. Indiquez seulement le moyen souhaité.</p>
         <div class="cart-actions">
           <button class="button button-dark" type="submit" data-i18n="cartPrepare">Préparer ma demande</button>
           <button class="button button-outline" id="cart-back" type="button" data-i18n="cartReturn">Retour au panier</button>
@@ -804,7 +822,9 @@ Object.assign(TEXT.fr, {
   cartEmpty: "Votre panier est vide. Choisissez une pièce pour commencer.",
   cartBack: "Continuer mes achats", cartNext: "Passer à la livraison",
   cartDelivery: "Livraison", cartCountry: "Pays", cartCity: "Ville",
-  cartPostal: "Code postal (facultatif)", cartPrepare: "Préparer ma demande",
+  cartRecipient: "Nom complet", cartPhone: "Téléphone", cartAddress: "Adresse de livraison",
+  cartPayment: "Mode de paiement souhaité (facultatif)", cartPaymentPlaceholder: "À convenir avec l’atelier",
+  cartPaymentNote: "Le mode de paiement est confirmé par l’atelier. Indiquez seulement le moyen souhaité.", cartPrepare: "Préparer ma demande",
   cartPreview: "Message à envoyer à l’atelier", cartCopy: "Copier le message",
   cartOpenDM: "Écrire à l’atelier", cartReturn: "Retour au panier",
   cartFees: "L’atelier confirmera les tarifs, les frais et le délai de livraison selon votre destination.",
@@ -818,7 +838,9 @@ Object.assign(TEXT.en, {
   cartEmpty: "Your cart is empty. Choose a piece to get started.",
   cartBack: "Continue shopping", cartNext: "Continue to delivery",
   cartDelivery: "Delivery", cartCountry: "Country", cartCity: "City",
-  cartPostal: "Postal code (optional)", cartPrepare: "Prepare my enquiry",
+  cartRecipient: "Full name", cartPhone: "Phone number", cartAddress: "Delivery address",
+  cartPayment: "Preferred payment method (optional)", cartPaymentPlaceholder: "To arrange with the atelier",
+  cartPaymentNote: "The atelier will confirm the payment method. Enter only your preferred method.", cartPrepare: "Prepare my enquiry",
   cartPreview: "Message for the atelier", cartCopy: "Copy message",
   cartOpenDM: "Message the atelier", cartReturn: "Back to cart",
   cartFees: "The atelier will confirm prices, shipping cost and delivery time for your destination.",
@@ -898,7 +920,7 @@ function initCart() {
     preview.hidden = true;
     message.value = '';
     status.textContent = '';
-    (delivery ? $('#cart-country') : $('#cart-title')).focus();
+    (delivery ? $('#cart-recipient') : $('#cart-title')).focus();
   }
 
   function open() {
@@ -962,13 +984,14 @@ function initCart() {
     event.preventDefault();
     if (!items.length) return;
     const fields = new FormData(deliveryPanel);
-    const country = String(fields.get('country')).trim();
-    const city = String(fields.get('city')).trim();
-    if (!country || !city) {
-      (!country ? $('#cart-country') : $('#cart-city')).focus();
+    const required = ['recipient', 'phone', 'country', 'city', 'address'];
+    const values = Object.fromEntries(required.map(key => [key, String(fields.get(key)).trim()]));
+    const missing = required.find(key => !values[key]);
+    if (missing) {
+      deliveryPanel.elements.namedItem(missing).focus();
       return;
     }
-    const postal = String(fields.get('postal')).trim();
+    const payment = String(fields.get('payment')).trim();
     const fr = language === 'fr';
     const choices = items.map(item => {
       const name = catalogue.get(item.id).name[language];
@@ -977,9 +1000,14 @@ function initCart() {
     message.value = [
       fr ? 'Bonjour, je souhaite un devis pour ces pièces :' : 'Hello, I would like a quote for these pieces:',
       ...choices, '',
-      (fr ? 'Destination : ' : 'Destination: ') + [city, postal, country].filter(Boolean).join(', '),
-      fr ? 'Pouvez-vous me confirmer la disponibilité, les tarifs et les frais de livraison ?' :
-        'Could you confirm availability, prices and shipping costs?'
+      (fr ? 'Nom : ' : 'Name: ') + values.recipient,
+      (fr ? 'Téléphone : ' : 'Phone: ') + values.phone,
+      (fr ? 'Adresse de livraison : ' : 'Delivery address: ') + [values.address, values.city, values.country].join(', '),
+      (fr ? 'Mode de paiement souhaité : ' : 'Preferred payment method: ') +
+        (payment || (fr ? 'À convenir avec l’atelier' : 'To arrange with the atelier')),
+      '',
+      fr ? 'Pouvez-vous me confirmer la disponibilité, le total avec livraison et le mode de paiement ?' :
+        'Could you confirm availability, the total including delivery, and the payment method?'
     ].join('\n');
     preview.hidden = false;
     status.textContent = '';
